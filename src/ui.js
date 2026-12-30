@@ -548,7 +548,12 @@ export function mount(app) {
         $('error').classList.toggle('ok', !!complete && app.mode === b.active.mode);
         $('go').disabled = app.busy || !app.confirmed || !p || !!err;
         $('again').disabled = app.request ? false : app.busy || !profile || !!err;
-        text('againText', app.request ? t('write.stop') : t('editor.rewrite'));
+        elapsed();
+    }
+    function elapsed() {
+        const label = t('write.stop') + ' · ' + app.elapsed;
+        text('stop', label);
+        text('againText', app.request ? label : t('editor.rewrite'));
     }
     function checkEditor() {
         const d = app.draft;
@@ -821,5 +826,5 @@ export function mount(app) {
         history();
         meter();
     }
-    return { launcher, profiles, status, reset, render, meter, editor: openEditor, closeEditor };
+    return { launcher, profiles, status, reset, render, meter, elapsed, editor: openEditor, closeEditor };
 }

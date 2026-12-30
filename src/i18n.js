@@ -193,6 +193,9 @@ const en = {
     'error.writeCancelled': 'Writing was cancelled.',
     'error.responseLimit':
         'The response hit the limit or was cut off. Increase the book size and try again.',
+    'error.timedOut':
+        'The AI server took too long and closed the connection. Choose fewer messages, lower the book size or use a faster model.',
+    'error.connectionLost': 'The connection closed before the book was finished. Try again.',
     'error.emptyModel': 'The model returned empty content. The previous book is kept.',
     'error.checkSaved': 'Could not check the saved data.',
     'error.verifySaved': 'Could not verify the saved data. Reload the chat before trying again.',
@@ -225,6 +228,7 @@ const en = {
     'notify.reuseReveal.one': '{used} · Showed 1 message again.',
     'notify.sourceChanged': 'Source messages changed. Select the message range again.',
     'notify.writing': 'Writing the book… You can keep viewing the current version.',
+    'notify.receiving': 'The AI has started writing. Text is arriving.',
     'notify.draftReady': 'Draft is ready. No messages have been hidden yet.',
     'notify.writeStopped': 'Writing stopped.',
     'notify.draftDiscarded': 'Draft discarded.',
@@ -449,6 +453,9 @@ const vi = {
     'error.writeCancelled': 'Đã hủy lần viết.',
     'error.responseLimit':
         'Phản hồi đã chạm giới hạn hoặc bị ngắt. Tăng dung lượng sổ rồi thử lại.',
+    'error.timedOut':
+        'Máy chủ AI chờ quá lâu nên đã ngắt kết nối. Hãy chọn ít tin hơn, giảm dung lượng sổ hoặc dùng model nhanh hơn.',
+    'error.connectionLost': 'Kết nối bị ngắt trước khi viết xong sổ. Hãy thử lại.',
     'error.emptyModel': 'Model trả về nội dung trống. Sổ cũ vẫn được giữ.',
     'error.checkSaved': 'Không thể kiểm tra bản đã lưu.',
     'error.verifySaved': 'Không xác minh được bản lưu. Hãy tải lại chat trước khi thử lại.',
@@ -480,6 +487,7 @@ const vi = {
     'notify.reuseReveal': '{used} · Hiện lại {n} tin.',
     'notify.sourceChanged': 'Tin nguồn vừa thay đổi. Hãy chọn lại khoảng tin.',
     'notify.writing': 'Đang viết sổ… Bạn có thể tiếp tục xem bản hiện hành.',
+    'notify.receiving': 'AI đã bắt đầu viết. Chữ đang về.',
     'notify.draftReady': 'Bản nháp đã sẵn sàng. Chưa có tin nào bị ẩn.',
     'notify.writeStopped': 'Đã dừng viết.',
     'notify.draftDiscarded': 'Đã bỏ bản nháp.',

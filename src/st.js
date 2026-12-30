@@ -104,30 +104,120 @@ export async function compose(templates, book, source, config) {
     return { ...info, prompt, total, portion };
 }
 
-export async function generate(book, prepared, output, signal) {
+// How a raw reply ended: provider error, stop reason, and whether it reached its end.
+export function ending(raw) {
+    const events = [];
+    const parse = (json) => {
+        try {
+            events.push(JSON.parse(json));
+        } catch {
+            /* Comments, [DONE] and HTML error pages are not events. */
+        }
+    };
+    const whole = /^\s*\{/.test(raw);
+    if (whole) parse(raw);
+    else for (const line of raw.split(/\r?\n/)) if (line.startsWith('data:')) parse(line.slice(5));
+    let error, stop, tokens;
+    for (const e of events) {
+        if (e?.error) error ??= e.error.message || (typeof e.error === 'string' ? e.error : JSON.stringify(e.error));
+        stop =
+            e?.choices?.[0]?.finish_reason ??
+            e?.candidates?.[0]?.finishReason ??
+            e?.delta?.stop_reason ??
+            e?.delta?.finish_reason ??
+            e?.finishReason ??
+            e?.stop_reason ??
+            e?.stop_type ??
+            stop;
+        tokens = e?.usage?.completion_tokens ?? e?.usageMetadata?.candidatesTokenCount ?? tokens;
+    }
+    return {
+        error,
+        stop,
+        tokens,
+        data: whole ? events[0] : undefined,
+        ended:
+            whole ||
+            !!stop ||
+            /^data:\s*\[DONE\]/m.test(raw) ||
+            events.some((e) => e?.stop === true || e?.type === 'message_stop'),
+    };
+}
+
+// SillyTavern's stream helper drops the stop reason and upstream errors. Read them
+// from a copy of our own reply, recognised by its abort signal.
+function tap(signal) {
+    const original = globalThis.fetch;
+    let raw = '';
+    const wrapped = async (...args) => {
+        const response = await original(...args);
+        if (args[1]?.signal === signal) raw = response.clone().text().catch(() => '');
+        return response;
+    };
+    globalThis.fetch = wrapped;
+    return {
+        release() {
+            // If another extension wrapped fetch meanwhile, ours stays as a plain pass-through.
+            if (globalThis.fetch === wrapped) globalThis.fetch = original;
+        },
+        // [DONE] can arrive on a connection that the provider keeps open.
+        end: async () => ending(await Promise.race([raw, new Promise((r) => setTimeout(r, 2000, ''))])),
+    };
+}
+
+function explain(message) {
+    if (/\b(504|524)\b|timed? ?out/i.test(message)) return t('error.timedOut');
+    if (/network error|failed to fetch/i.test(message)) return t('error.connectionLost');
+    return message;
+}
+
+// Streamed, because a gateway closes a connection that stays silent for about two minutes.
+// SillyTavern before 1.20 never ends the reply when the provider drops it, so silence has a limit.
+export async function generate(book, prepared, output, signal, onText = () => {}, silence = 300000) {
     const c = guard(book.owner);
     const { profile, api, total, available, prompt } = prepared;
     if (!profile || !profiles(c).some((p) => p.id === profile.id))
         throw Error(t('error.profileActive'));
     if (total > available) throw Error(t('error.inputBudget'));
-    const data = await c.ConnectionManagerRequestService.sendRequest(profile.id, prompt, output, {
-        stream: false,
-        extractData: false,
-        includePreset: true,
-        signal,
-    });
-    guard(book.owner);
-    if (signal.aborted) throw Error(t('error.writeCancelled'));
-    const stop =
-        data?.choices?.[0]?.finish_reason ??
-        data?.finishReason ??
-        data?.stop_reason ??
-        data?.candidates?.[0]?.finishReason;
-    const completion = data?.usage?.completion_tokens ?? data?.usageMetadata?.candidatesTokenCount;
-    if (/length|max[_ ]?(tokens|length)|content_filter|safety/i.test(stop) || Number(completion) >= output) {
-        throw Error(t('error.responseLimit'));
+    const request = new AbortController(),
+        stop = () => request.abort();
+    if (signal.aborted) stop();
+    signal.addEventListener('abort', stop, { once: true });
+    const reply = tap(request.signal);
+    let text = '',
+        timer = setTimeout(stop, silence);
+    try {
+        const stream = await c.ConnectionManagerRequestService.sendRequest(profile.id, prompt, output, {
+            stream: true,
+            extractData: false,
+            includePreset: true,
+            signal: request.signal,
+        });
+        for await (const part of stream()) {
+            clearTimeout(timer);
+            timer = setTimeout(stop, silence);
+            if (!text && part.text) onText();
+            text = part.text;
+        }
+    } catch (e) {
+        if (signal.aborted) throw e;
+        if (request.signal.aborted) throw Error(t('error.timedOut'));
+        const { error } = await reply.end();
+        throw Error(explain(error || e.cause?.message || e.message));
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        reply.release();
     }
-    const text = (c.extractMessageFromData(data, api) || data?.content || '').trim();
+    if (signal.aborted) throw Error(t('error.writeCancelled'));
+    const { error, stop: reason, tokens, ended, data } = await reply.end();
+    guard(book.owner);
+    if (error) throw Error(explain(error));
+    if (/length|limit|max[_ ]?(tokens|length)|content_filter|safety/i.test(reason) || Number(tokens) >= output)
+        throw Error(t('error.responseLimit'));
+    if (!ended) throw Error(t('error.connectionLost'));
+    // Some providers ignore the stream option and send one plain reply.
+    text = (text || (data && c.extractMessageFromData(data, api)) || '').trim();
     if (!text) throw Error(t('error.emptyModel'));
     return text;
 }

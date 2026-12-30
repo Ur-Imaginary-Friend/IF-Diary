@@ -353,6 +353,14 @@ export class Diary {
             config = { ...this.config };
         const controller = (this.request = new AbortController());
         this.notify(t('notify.writing'));
+        const began = Date.now();
+        const tick = () => {
+            const s = Math.floor((Date.now() - began) / 1000);
+            this.elapsed = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+            this.view.elapsed();
+        };
+        const clock = setInterval(tick, 1000);
+        tick();
         this.view.render();
         try {
             const source = rewrite ? this.draft : this.prepared?.source;
@@ -360,7 +368,9 @@ export class Diary {
             const info = rewrite ? await compose(this.templates, book, source, config) : this.prepared;
             if (!info || controller.signal.aborted) return;
             checkDraft(this.book, source, this.chat);
-            const text = await generate(book, info, config.output, controller.signal);
+            const text = await generate(book, info, config.output, controller.signal, () => {
+                if (epoch === this.epoch && !controller.signal.aborted) this.notify(t('notify.receiving'));
+            });
             if (epoch !== this.epoch || controller.signal.aborted) return;
             checkDraft(this.book, source, this.chat);
             this.setDraft({ ...source, text, limit: config.output, profile: config.profile, editing: false });
@@ -373,6 +383,7 @@ export class Diary {
                     !controller.signal.aborted,
                 );
         } finally {
+            clearInterval(clock);
             if (epoch === this.epoch) {
                 this.request = null;
                 this.view.render();

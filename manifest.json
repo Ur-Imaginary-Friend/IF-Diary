@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "venoverse",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "hooks": { "activate": "init" },
     "generate_interceptor": "ifDiaryBeforeGeneration"
 }

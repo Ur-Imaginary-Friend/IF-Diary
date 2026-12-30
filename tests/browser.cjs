@@ -55,8 +55,15 @@ Memory: Waiting for a package.
         stop = 'stop';
     await page.route('**/api/backends/chat-completions/generate', async (route) => {
         calls.push(route.request().postDataJSON());
+        const event = (content, finish_reason) =>
+            'data: ' + JSON.stringify({ choices: [{ delta: { content }, finish_reason }] }) + '\n\n';
         await route.fulfill({
-            json: { choices: [{ message: { role: 'assistant', content: response }, finish_reason: stop }] },
+            contentType: 'text/event-stream',
+            body:
+                event(response.slice(0, 40), null) +
+                event(response.slice(40), null) +
+                event('', stop) +
+                'data: [DONE]\n\n',
         });
     });
     const root = page.locator('#ifd-overlay');
@@ -168,6 +175,7 @@ Memory: Waiting for a package.
         await q('body').waitFor({ state: 'visible' });
         assert.equal(calls.length, 1);
         assert.equal(calls[0].max_tokens, 10000);
+        assert.equal(calls[0].stream, true);
         assert.match(calls[0].messages[0].content, /Output length: \[10000\] tokens\.$/);
         assert.equal((await status()).hidden, 1);
         await click('nav-archive');
