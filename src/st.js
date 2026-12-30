@@ -20,11 +20,16 @@ export function settings(c) {
     const s = (c.extensionSettings[KEY] ??= {
         profile: '',
         input: 100000,
-        output: 12000,
+        output: 30000,
         auto: true,
         language: 'en',
     });
     if (!s.language) s.language = 'en';
+    // 12000 was the default until 0.3.2. Raise it once; a later choice of 12000 stays.
+    if (!s.sizeRaised) {
+        if (s.output === 12000) s.output = 30000;
+        s.sizeRaised = true;
+    }
     return s;
 }
 export function profiles(c) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { binding, fill, inject, prepareText, readGM, scene, splitDiary, writer } from '../src/prompts.js';
-import { historyIndex, installInjection, relocate, commit } from '../src/st.js';
+import { historyIndex, installInjection, relocate, commit, settings } from '../src/st.js';
 import { makeSource, newBook } from '../src/book.js';
 
 const templates = Object.fromEntries(
@@ -328,4 +328,15 @@ test('placement is busy only while SillyTavern locks the composer', () => {
         if (prevDocument === undefined) delete globalThis.document;
         else globalThis.document = prevDocument;
     }
+});
+
+test('book size defaults to 30000 and raises the old default only once', () => {
+    const fresh = { extensionSettings: {} };
+    assert.equal(settings(fresh).output, 30000);
+    const old = { extensionSettings: { ifDiary: { output: 12000 } } };
+    assert.equal(settings(old).output, 30000);
+    old.extensionSettings.ifDiary.output = 12000;
+    assert.equal(settings(old).output, 12000);
+    const custom = { extensionSettings: { ifDiary: { output: 8000 } } };
+    assert.equal(settings(custom).output, 8000);
 });

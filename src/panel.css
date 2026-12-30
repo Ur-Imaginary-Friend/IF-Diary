@@ -187,7 +187,7 @@ button {
     justify-content: center;
     gap: var(--space-sm);
     font: var(--row);
-    min-height: var(--touch);
+    min-height: var(--control);
     position: relative;
 }
 :focus-visible {
@@ -244,7 +244,8 @@ textarea:focus-visible {
 }
 .checkbox {
     font: var(--row);
-    min-height: var(--touch);
+    min-height: var(--control);
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-md);
@@ -283,27 +284,31 @@ input[type='checkbox']:disabled {
 .primary {
     display: flex;
     margin: var(--space-md) auto 0;
-    width: min(89%, var(--cta-width));
+    width: fit-content;
+    max-width: 100%;
     min-height: var(--cta);
-    padding: var(--space-sm) var(--inset);
-    border-radius: var(--round);
+    padding: var(--space-xs) var(--inset);
+    border-radius: var(--radius-control);
     font: var(--button);
     background: var(--ink);
     color: var(--paper);
 }
-/* Preserve the touch target around smaller printed shapes. */
-.full::after,
-.primary::after,
-.key::after {
-    content: '';
-    position: absolute;
-    inset: 50% auto auto 50%;
-    transform: translate(-50%, -50%);
-    width: max(100%, var(--touch));
-    height: max(100%, var(--touch));
-}
-.link {
-    min-width: var(--touch);
+/* Keep a finger-sized target around the smaller printed shapes. */
+@media (pointer: coarse) {
+    button::after,
+    .checkbox::after,
+    .signature a::after {
+        content: '';
+        position: absolute;
+        inset: 50% auto auto 50%;
+        transform: translate(-50%, -50%);
+        width: max(100%, var(--touch));
+        height: max(100%, var(--touch));
+    }
+    .checkbox input {
+        position: relative;
+        z-index: 1;
+    }
 }
 .primary:disabled {
     color: var(--paper);
@@ -324,13 +329,14 @@ input[type='checkbox']:disabled {
     border: 1.5px solid var(--brick);
 }
 .key {
-    border: var(--rule);
-    border-radius: 50%;
+    border-radius: var(--radius-control);
     width: var(--key);
     height: var(--key);
     min-height: 0;
     flex: none;
-    background: var(--sticker);
+}
+.key:hover {
+    background: var(--hairline);
 }
 .key .glyph {
     width: 16px;
@@ -406,7 +412,7 @@ svg {
     width: var(--ribbon);
     position: absolute;
     right: 21px;
-    top: -9px;
+    top: -5px;
     color: var(--pen);
 }
 .quill {
@@ -477,8 +483,8 @@ nav button[aria-current] {
     color: var(--ink);
 }
 nav .glyph {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     stroke-width: 1.65;
 }
 nav .squiggle {
@@ -738,7 +744,7 @@ nav button:focus-visible {
     height: 15px;
 }
 #settings .pen-heading {
-    min-height: 48px;
+    min-height: 40px;
     margin: var(--space-sm) 0 var(--gutter);
 }
 #settings .sub {
@@ -748,6 +754,9 @@ nav button:focus-visible {
     margin: var(--gutter) 0 var(--space-sm);
     padding-top: var(--inset);
     border-top: var(--hair);
+}
+#settings > label + label {
+    margin-top: var(--space-row);
 }
 #settings .checkbox + p {
     margin-top: 0;
@@ -803,7 +812,7 @@ summary {
     display: flex;
     align-items: center;
     gap: var(--space-md);
-    min-height: 48px;
+    min-height: 36px;
     list-style: none;
 }
 summary::-webkit-details-marker {
@@ -854,7 +863,7 @@ del {
     color: var(--brick);
 }
 #npc .row {
-    min-height: 46px;
+    min-height: 34px;
 }
 #npc .row + .row {
     border-top: var(--hair);
@@ -919,7 +928,7 @@ del {
 .note {
     position: relative;
     margin: var(--section-gap) var(--space-xs);
-    padding: var(--inset) 62px var(--inset) var(--inset);
+    padding: var(--inset) 52px var(--inset) var(--inset);
     border-radius: var(--radius-note);
     transform: rotate(var(--lean-note));
 }
@@ -933,7 +942,6 @@ del {
 
 /* Draft and feedback */
 textarea {
-    font-size: 16px;
     margin: var(--space-lg) 0;
     resize: vertical;
     display: block;
@@ -1096,8 +1104,9 @@ textarea::selection,
 .signature a {
     display: grid;
     place-items: center;
-    width: var(--touch);
-    height: var(--touch);
+    position: relative;
+    width: var(--control);
+    height: var(--control);
     color: var(--secondary);
     text-decoration: none;
     touch-action: manipulation;
@@ -1107,8 +1116,8 @@ textarea::selection,
     color: var(--ink);
 }
 .social-icon {
-    width: 21px;
-    height: 21px;
+    width: 17px;
+    height: 17px;
     stroke-width: 1.7;
 }
 @media (max-height: 500px) {
