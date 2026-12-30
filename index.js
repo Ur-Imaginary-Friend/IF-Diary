@@ -17,7 +17,7 @@ import {
     toReveal,
     valid,
 } from './src/book.js';
-import { inject, loadTemplates, prepareText } from './src/prompts.js';
+import { inject, loadTemplates, prepareText, tidyGM } from './src/prompts.js';
 import {
     caption,
     commit,
@@ -368,10 +368,11 @@ export class Diary {
             const info = rewrite ? await compose(this.templates, book, source, config) : this.prepared;
             if (!info || controller.signal.aborted) return;
             checkDraft(this.book, source, this.chat);
-            const text = await generate(book, info, config.output, controller.signal, () => {
+            const reply = await generate(book, info, config.output, controller.signal, () => {
                 if (epoch === this.epoch && !controller.signal.aborted) this.notify(t('notify.receiving'));
             });
             if (epoch !== this.epoch || controller.signal.aborted) return;
+            const text = source.mode === 'gm' ? tidyGM(reply) : reply;
             checkDraft(this.book, source, this.chat);
             this.setDraft({ ...source, text, limit: config.output, profile: config.profile, editing: false });
             this.notify(t('notify.draftReady'));

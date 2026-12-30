@@ -34,7 +34,7 @@ Anchor events to known story dates or Day N. Distinguish the date of an event fr
 </sources_and_time>
 
 <book_format>
-Return plain text. Use the exact block markers below on separate lines. Replace the example ID with the actual ID. Start with exactly one GM block, then one block per persistent NPC in stable ID order. Use short sentences. Keep Now in the GM block and Identity in every NPC block. Omit other empty fields. Do not print these instructions.
+Return plain text. Use the exact block markers below on separate lines. T001 is an example of a new person. Copy the existing N ID for anyone in the roster. Start with exactly one GM block, then one block per persistent NPC in stable ID order. Use short sentences. Keep Now in the GM block and Identity in every NPC block. Omit other empty fields. Do not print these instructions.
 
 [GM]
 Now: Current main story time, location, participants and relevant physical state.
@@ -43,7 +43,7 @@ Open: Active threads, promises, debts, deadlines and current world state. Identi
 Off the page: Hidden facts, private plans, unresolved identities and parallel activity. Keep intentions distinct from completed events. Identify who has access to which parts when that matters.
 [/GM]
 
-[NPC N001]
+[NPC T001]
 Identity: Name, distinguishing role, voice, baseline traits and current goal if established.
 Aliases: Confirmed alternate names for this identity, separated by commas. Omit if none. The GM alone uses this field to resolve identity. Keep who recognizes each name in Memory.
 Memory: Dated, source-specific observations, reports, beliefs and corrections from this person's perspective. Keep private thoughts with their owner.
@@ -76,5 +76,11 @@ The limit applies to the entire book. Never pad. Keep a world event once in the 
 {{content}}
 </new_messages>
 
-Return only the complete book for this branch. No Markdown, bullets, em dashes, en dashes or double hyphens. Stop at the latest established event.
+Return only the complete book for this branch. Before you finish, check the format:
+The first line is [GM] and the last line is [/NPC], or [/GM] if there are no NPCs. Write nothing before, between or after the blocks.
+Every ID in the roster appears once with its own block, even if that person was absent or unchanged.
+Every block opens with its marker and closes with [/NPC]. The marker holds only the ID, never a name. P0 never gets a block.
+New people use T001, T002 and so on. If the roster is empty, everyone is new.
+Every NPC block has exactly one Identity line, with the name on that same line.
+No Markdown, bullets, em dashes, en dashes or double hyphens. Stop at the latest established event.
 Output length: [{{outputLimit}}] tokens.

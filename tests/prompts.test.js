@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { binding, fill, inject, prepareText, readGM, scene, splitDiary, writer } from '../src/prompts.js';
+import { binding, fill, inject, prepareText, readGM, scene, splitDiary, tidyGM, writer } from '../src/prompts.js';
 import { historyIndex, installInjection, relocate, commit, settings } from '../src/st.js';
 import { makeSource, newBook } from '../src/book.js';
 
@@ -166,6 +166,48 @@ test('failed save readback leaves old book and message visibility intact', async
     }
 });
 
+test('GM replies with harmless wrapping are cleaned, broken ones still fail', () => {
+    const world = '[GM]\nNow: Day 2, shop.\n[/GM]';
+    const npc = (id, name) => `[NPC ${id}]\nIdentity: ${name}, florist.\nMemory: Saw Linh.\n[/NPC]`;
+    const clean = world + '\n\n' + npc('T001', 'An');
+    for (const reply of [
+        clean,
+        'Here is the book:\n\n' + clean + '\n\nEnd of book.',
+        '<think>\n[GM] first\n</think>\n```text\n' + clean + '\n```',
+        clean.replace('[GM]', '**[GM]**').replace('Identity:', '**Identity:**').replace('Now:', '**Now**:'),
+        clean.replace('[/NPC]', '[/NPC T001]'),
+        clean.replace('Identity: ', 'Identity:\n'),
+    ])
+        assert.equal(prepareText(tidyGM(reply), 'gm').text, clean.replace('T001', 'N001'), reply);
+    const unclosed = '[GM]\nNow: Day 2, shop.';
+    assert.equal(tidyGM(unclosed), unclosed);
+    const cut = clean + '\n\n[NPC T002]\nIdentity: Bình, doctor.\nMemory: Wait';
+    for (const reply of [cut, npc('T002', 'Bình') + '\n' + clean, clean.replace('An, florist.', '')])
+        assert.throws(() => prepareText(tidyGM(reply), 'gm'));
+});
+test('GM markers with names, separators or missing closings are repaired', () => {
+    const body = 'Identity: An, florist.\nMemory: Saw Linh.';
+    const two = '[GM]\nNow: Day 2.\n[/GM]\n[NPC T001]\n' + body + '\n[/NPC]\n[NPC T002]\n' + body + '\n[/NPC]';
+    const flat = (s) => s.replace(/\n+/g, '\n');
+    for (const reply of [
+        two.replace('[NPC T001]', '[NPC T001 | An]').replace('[NPC T002]', '[NPC T002: An]'),
+        two.replaceAll('[/NPC]\n', '[/NPC]\n\n---\n\n'),
+        two.replaceAll('\n[/NPC]', ''),
+        two.replace('\n[/NPC]', ''),
+        two.replace('\n[/GM]', ''),
+    ])
+        assert.equal(flat(tidyGM(reply)), two, reply);
+    assert.throws(() => prepareText(tidyGM(two.replace('[NPC T002]', '[NPC P0]')), 'gm'), /\[NPC P0\]/);
+});
+test('new people may arrive with N IDs, and references follow the stable ID', () => {
+    const world = '[GM]\nNow: Day 2, shop.\nOpen: N009 owes N001.\n[/GM]';
+    const npc = (id, name) => `[NPC ${id}]\nIdentity: ${name}, florist.\n[/NPC]`;
+    const first = prepareText(world.replace(/\nOpen.*/, '') + '\n' + npc('N001', 'An'), 'gm');
+    assert.deepEqual(first.changes, ['N001 · An']);
+    const next = prepareText([world, npc('N001', 'An'), npc('N009', 'Chi')].join('\n'), 'gm', { mode: 'gm', text: first.text });
+    assert.match(next.text, /Open: N002 owes N001/);
+    assert.deepEqual([...readGM(next.text).npcs.keys()], ['N001', 'N002']);
+});
 test('prepareText keeps ordinary T<digits> prose intact while rewriting allocated temp NPC IDs', () => {
     const gmWithProse = `[GM]
 Now: Terminal T1 and T800 patrol the depot.

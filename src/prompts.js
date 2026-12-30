@@ -92,7 +92,7 @@ export function readGM(input) {
     while (rest) {
         const match = rest.match(/^\[NPC ([NT]\d+)\]\n([\s\S]*?)\n\[\/NPC\](?=\n|$)/);
         if (!match || /^\[\/?(?:NPC|GM)\b/m.test(match[2]))
-            throw Error(t('error.npcPairs'));
+            throw Error(t('error.npcPairs', { line: rest.split('\n')[0].slice(0, 60) }));
         const [, id, body] = match;
         if (npcs.has(id)) throw Error(t('error.duplicateId', { id }));
         const identity = body.match(/^Identity:[ \t]*(.+)$/m)?.[1]?.trim();
@@ -119,6 +119,41 @@ export function readGM(input) {
     return { world: gm[0], npcs };
 }
 
+// Models often wrap a correct GM book in a preamble, a code fence or bold labels, add the
+// name to a marker or skip closing markers. Repair only that. Expects a finished reply.
+export function tidyGM(input) {
+    const text = closeBlocks(input
+        .replace(/\r\n?/g, '\n')
+        .replace(/^\s*<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/i, '')
+        .replace(/^[ \t]*(?:```.*|[-*_=]{3,}[ \t]*)$/gm, '')
+        .replace(/^[ \t#*_`]*\[(GM|\/GM|NPC [NT]\d+|\/NPC)\b[^\]\n]*\][ \t*_`:]*$/gm, '[$1]')
+        .replace(/^[ \t#*_-]*(Now|Chronicle|Open|Off the page|Identity|Aliases|Memory|With P0|Personal change)[*_]*:[*_]*/gm, '$1:')
+        .replace(/^Identity:[ \t]*\n(?![A-Z][\w ]*:|\[)(?=\S)/gm, 'Identity: '));
+    const start = text.search(/^\[GM\]$/m),
+        last = [...text.matchAll(/^\[\/(?:NPC|GM)\]$/gm)].at(-1),
+        close = last ? last.index + last[0].length : -1;
+    if (start < 0 || close < start) return text.trim();
+    const outside = text.slice(0, start) + text.slice(close);
+    return (/\[\/?(?:NPC|GM)\b/.test(outside) ? text : text.slice(start, close)).trim();
+}
+
+function closeBlocks(text) {
+    const closes = text.includes('\n[/NPC]');
+    const out = [];
+    let open = '';
+    for (const line of text.split('\n')) {
+        const mark = line.match(/^\[(\/?)(GM|NPC)(?: [NT]\d+)?\]$/);
+        if (mark) {
+            if (open && !mark[1]) out.push('[/' + open + ']');
+            open = mark[1] ? '' : mark[2];
+        }
+        out.push(line);
+    }
+    // One missing marker at the very end looks like a cut. None at all is the model's habit.
+    if (open === 'NPC' && !closes) out.push('[/NPC]');
+    return out.join('\n');
+}
+
 export function prepareText(text, mode, previous) {
     text = text.trim();
     if (!text) throw Error(t('error.emptyBook'));
@@ -139,17 +174,12 @@ export function prepareText(text, mode, previous) {
     let max = Math.max(0, ...[...old.keys()].map((id) => Number(id.slice(1))));
     for (const [id, npc] of gm.npcs) {
         if (old.has(id)) continue;
-        if (!id.startsWith('T')) throw Error(t('error.tempId', { id }));
         const stable = 'N' + String(++max).padStart(3, '0');
         ids.set(id, stable);
-        changes.push(id + ' → ' + stable + ' · ' + npc.name);
+        changes.push((id === stable ? '' : id + ' → ') + stable + ' · ' + npc.name);
     }
     if (ids.size) {
-        text = text.replace(/\[NPC (T\d+)\]/g, (_m, id) => {
-            if (!ids.has(id)) throw Error(t('error.missingId', { id }));
-            return '[NPC ' + ids.get(id) + ']';
-        });
-        text = text.replace(/\b(T\d+)\b/g, (id) => (ids.has(id) ? ids.get(id) : id));
+        text = text.replace(/\b[NT]\d+\b/g, (id) => ids.get(id) ?? id);
     }
     readGM(text);
     return { text, changes };
